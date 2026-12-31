@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM công ty</title>
+  <style>
+    :root { font-family: Segoe UI, sans-serif; color: #1f2937; background: #f3f4f6; }
+    body { margin: 0; }
+    header { padding: 18px 24px; background: #172554; color: white; }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .card { padding: 16px; background: white; border-radius: 10px; box-shadow: 0 2px 8px #0001; }
+    .card strong { display: block; font-size: 26px; margin-top: 6px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    section { padding: 16px; background: white; border-radius: 10px; }
+    form { display: grid; gap: 8px; }
+    input, select, textarea, button { font: inherit; padding: 9px; }
+    button { border: 0; border-radius: 6px; background: #2563eb; color: white; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; border-bottom: 1px solid #e5e7eb; padding: 8px; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header><h1>CRM công ty</h1></header>
+  <main>
+    <div class="cards">
+      <div class="card">Khách hàng<strong id="customers">0</strong></div>
+      <div class="card">Liên hệ<strong id="contacts">0</strong></div>
+      <div class="card">Cơ hội<strong id="deals">0</strong></div>
+      <div class="card">Công việc mở<strong id="open_tasks">0</strong></div>
+      <div class="card">Giá trị pipeline<strong id="pipeline_value">0</strong></div>
+    </div>
+    <div class="grid">
+      <section>
+        <h2>Thêm khách hàng</h2>
+        <form id="customer-form">
+          <input name="name" placeholder="Tên khách hàng" required>
+          <input name="company" placeholder="Công ty">
+          <input name="email" type="email" placeholder="Email">
+          <input name="phone" placeholder="Điện thoại">
+          <select name="status"><option>Lead</option><option>Active</option><option>Inactive</option></select>
+          <button>Thêm khách hàng</button>
+        </form>
+      </section>
+      <section>
+        <h2>Thêm cơ hội</h2>
+        <form id="deal-form">
+          <input name="customer_id" type="number" placeholder="ID khách hàng" required>
+          <input name="title" placeholder="Tên cơ hội" required>
+          <input name="value" type="number" step="1000" value="0">
+          <select name="stage"><option>Prospecting</option><option>Proposal</option><option>Won</option><option>Lost</option></select>
+          <button>Thêm cơ hội</button>
+        </form>
+      </section>
+    </div>
+    <section style="margin-top:16px">
+      <h2>Danh sách khách hàng</h2>
+      <table><thead><tr><th>ID</th><th>Tên</th><th>Công ty</th><th>Email</th><th>Trạng thái</th></tr></thead><tbody id="customer-list"></tbody></table>
+    </section>
+  </main>
+  <script>
+    async function api(path, options) {
+      const response = await fetch(path, options);
+      if (!response.ok) throw new Error((await response.json()).error || "Request failed");
+      return response.status === 204 ? null : response.json();
+    }
+    async function refresh() {
+      const report = await api("/api/report");
+      Object.entries(report).forEach(([key, value]) => {
+        const element = document.querySelector("#" + key);
+        if (element) element.textContent = key === "pipeline_value" ? value.toLocaleString("vi-VN") : value;
+      });
+      const customers = await api("/api/customers");
+      document.querySelector("#customer-list").innerHTML = customers.map(customer =>
+        `<tr><td>${customer.id}</td><td>${customer.name}</td><td>${customer.company || ""}</td><td>${customer.email || ""}</td><td>${customer.status}</td></tr>`
+      ).join("");
+    }
+    async function submitForm(form, path) {
+      const payload = Object.fromEntries(new FormData(form));
+      if (payload.customer_id) payload.customer_id = Number(payload.customer_id);
+      if (payload.value) payload.value = Number(payload.value);
+      await api(path, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+      form.reset();
+      await refresh();
+    }
+    document.querySelector("#customer-form").addEventListener("submit", event => {
+      event.preventDefault(); submitForm(event.currentTarget, "/api/customers");
+    });
+    document.querySelector("#deal-form").addEventListener("submit", event => {
+      event.preventDefault(); submitForm(event.currentTarget, "/api/deals");
+    });
+    refresh();
+  </script>
+</body>
+</html>
